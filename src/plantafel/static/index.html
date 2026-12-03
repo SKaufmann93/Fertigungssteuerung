@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plantafel · Feinplanung</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <h1>Plantafel <small>Feinplanung</small></h1>
+    <div class="controls">
+      <label>PM-Profil <select id="profile" disabled></select></label>
+      <label>Suche <input id="search" type="search" placeholder="KST, Auftrag oder Artikel"></label>
+    </div>
+  </header>
+  <main>
+    <p id="message" role="status">Planung wird geladen …</p>
+    <details id="diagnostics" hidden><summary></summary><ul></ul></details>
+    <section class="panel" aria-labelledby="schedule-title">
+      <div class="panel-head">
+        <h2 id="schedule-title">Zeitplan</h2>
+        <div class="controls">
+          <button id="previous" aria-label="Vorheriger Zeitraum">←</button>
+          <button id="today">Heute</button>
+          <button id="next" aria-label="Nächster Zeitraum">→</button>
+          <label>Zoom <input id="zoom" type="range" min="50" max="200" value="100" step="10"></label>
+        </div>
+      </div>
+      <div id="timeline" tabindex="0" aria-label="Scrollbarer Zeitplan"></div>
+    </section>
+    <section class="panel" aria-labelledby="detail-title">
+      <div class="panel-head"><h2 id="detail-title">Details</h2><span id="detail-count"></span></div>
+      <div id="details" tabindex="0" aria-label="Auftragsdetails"></div>
+    </section>
+  </main>
+</body>
+</html>

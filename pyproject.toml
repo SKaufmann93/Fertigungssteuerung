@@ -1,0 +1,15 @@
+[project]
+name = "plantafel"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["fastapi>=0.115", "openpyxl>=3.1", "uvicorn>=0.34", "tzdata>=2025.1"]
+
+[dependency-groups]
+dev = ["httpx>=0.28", "pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
