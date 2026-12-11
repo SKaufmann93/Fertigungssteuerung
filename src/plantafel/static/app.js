@@ -14,6 +14,9 @@ const dateFormat = new Intl.DateTimeFormat("de-DE", {
   hour: "2-digit", minute: "2-digit",
 });
 const shortDate = new Intl.DateTimeFormat("de-DE", {timeZone: "UTC", day: "2-digit", month: "2-digit"});
+const statusTime = new Intl.DateTimeFormat("de-DE", {
+  timeZone: "UTC", hour: "2-digit", minute: "2-digit", second: "2-digit",
+});
 const format = value => Number.isFinite(wallTime(value)) ? dateFormat.format(wallTime(value)).replace(", ", " ") : "—";
 const display = value => value ?? "—";
 const order = ref => [ref?.planitem_ref_bab_typ, ref?.planitem_ref_bab_nr].filter(value => value != null).join(" ");
@@ -242,6 +245,13 @@ function initialStart() {
   return Number.isFinite(earliest) ? midnight(earliest) : today;
 }
 
+function dataStatus(data, refreshed = false) {
+  const updated = statusTime.format(wallTime(data.loaded_at));
+  const action = refreshed ? "Aktualisiert um " : "Daten geladen um ";
+  const status = data.data_source + " · " + action + updated + " Uhr.";
+  return data.profiles.length ? status : status + " Die Datenquelle hat keine Profile geliefert.";
+}
+
 async function load(refresh = false) {
   pendingLoad?.abort();
   const request = new AbortController();
@@ -267,17 +277,17 @@ async function load(refresh = false) {
     ui.profile.replaceChildren(...options);
     if (snapshot.profiles.some(profile => profile.id === profileId)) ui.profile.value = profileId;
     ui.profile.disabled = options.length === 0;
-    ui.message.textContent = options.length ? "" : "Die Datenquelle hat keine Profile geliefert.";
     ui.diagnostics.hidden = !snapshot.warnings.length;
     ui.diagnostics.querySelector("summary").textContent = snapshot.warnings.length + " Importhinweise";
     ui.diagnostics.querySelector("ul").replaceChildren(...snapshot.warnings.map(value => node("li", "", value)));
     start ??= initialStart();
     chooseProfile();
+    ui.message.textContent = dataStatus(snapshot, refresh);
   } catch (error) {
     if (request.signal.aborted) return;
     const message = error.message || "Planung konnte nicht geladen werden.";
     ui.message.textContent = refresh && snapshot
-      ? "Die zuletzt geladenen Daten werden angezeigt. " + message
+      ? "Aktualisierung fehlgeschlagen. " + dataStatus(snapshot) + " " + message
       : message;
   } finally {
     if (pendingLoad === request) {
@@ -289,8 +299,8 @@ async function load(refresh = false) {
 
 ui.profile.onchange = () => {
   selectedItem = undefined;
-  chooseProfile();
   if (snapshot?.refresh_on_profile_change) load(true);
+  chooseProfile();
 };
 ui.refresh.onclick = () => load(true);
 ui.search.oninput = () => snapshot && renderTimeline(ui.search.value.trim().toLocaleLowerCase("de"));

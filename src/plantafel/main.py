@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from zipfile import BadZipFile
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 from openpyxl.utils.exceptions import InvalidFileException
 
@@ -34,14 +34,23 @@ def configured_repository():
 
 def refresh_snapshot(state):
     try:
-        state.snapshot = state.repository.load()
+        snapshot = state.repository.load()
     except Datenbankfehler as exc:
         logging.getLogger(__name__).error("%s", exc)
         return str(exc)
     except (OSError, ValueError, KeyError, BadZipFile, InvalidFileException):
         logging.getLogger(__name__).exception("Excel-Import fehlgeschlagen")
         return "Excel-Import fehlgeschlagen. Prüfen Sie Datei, Blatt und Spalten."
+    loaded_at = datetime.now(state.zone).replace(tzinfo=None)
+    state.snapshot = {**snapshot, "loaded_at": loaded_at.isoformat(timespec="milliseconds")}
     return None
+
+
+class PlantafelStaticFiles(StaticFiles):
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 
 
 def create_app(repository=None):
@@ -64,7 +73,7 @@ def create_app(repository=None):
     app = FastAPI(title="Plantafel", lifespan=lifespan)
 
     @app.get("/api/planning")
-    def planning(request: Request, refresh: bool = False):
+    def planning(request: Request, response: Response, refresh: bool = False):
         state = request.app.state
         if refresh and state.repository is not None:
             with state.refresh_lock:
@@ -78,14 +87,17 @@ def create_app(repository=None):
         if snapshot is None:
             raise HTTPException(503, state.load_error)
         now = datetime.now(state.zone).replace(tzinfo=None)
+        response.headers["Cache-Control"] = "no-store"
+        sql_source = isinstance(state.repository, SqlAnywhereRepository)
         return {
             **snapshot,
-            "now": now.isoformat(),
+            "now": now.isoformat(timespec="milliseconds"),
             "timezone": state.zone.key,
-            "refresh_on_profile_change": isinstance(state.repository, SqlAnywhereRepository),
+            "data_source": "SQL Anywhere" if sql_source else "Excel",
+            "refresh_on_profile_change": sql_source,
         }
 
-    app.mount("/", StaticFiles(directory=Path(__file__).with_name("static"), html=True), name="static")
+    app.mount("/", PlantafelStaticFiles(directory=Path(__file__).with_name("static"), html=True), name="static")
     return app
 
 

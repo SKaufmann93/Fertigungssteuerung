@@ -46,7 +46,7 @@ Produktionsdaten gehören außerhalb der Git-Historie. `data/` und Excel-Dateien
 
 ## Bedienung und Datenregeln
 
-- **Aktualisieren** liest die konfigurierte Datenquelle erneut ein. Profil, Suche, Zeitfenster und Zoom bleiben erhalten. Die gewählte KST bleibt markiert, sofern sie im Profil noch vorhanden ist. Bei einem Fehler bleiben zuvor geladene Daten sichtbar.
+- **Aktualisieren** liest die konfigurierte Datenquelle erneut ein. Profil, Suche, Zeitfenster und Zoom bleiben erhalten. Die gewählte KST bleibt markiert, sofern sie im Profil noch vorhanden ist. Über der Plantafel stehen die Datenquelle und die Uhrzeit des letzten erfolgreichen Abrufs. Bei einem Fehler bleiben zuvor geladene Daten sichtbar.
 - Das Profil zeigt seine KST in der Reihenfolge von `lfdnr`, bei Gleichstand nach KST-ID. Die Suche findet KST, Aufträge und Artikel. Ohne Suche bleiben auch unbelegte KST sichtbar, sofern sie im Stammdatenexport enthalten sind.
 - Ein Klick auf eine KST zeigt ihre gesamte Planung. Ein Balkenklick markiert zusätzlich den Detaileintrag. Herkunftswerte und mehrere Referenzen lassen sich im Detaileintrag aufklappen.
 - Die Pfeile verschieben das 14-Tage-Fenster jeweils um eine Woche. Zoom ändert die Darstellungsbreite. Liegt der Export ganz außerhalb des aktuellen Fensters, startet die Ansicht am frühesten gültigen Termin.

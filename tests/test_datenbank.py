@@ -69,16 +69,21 @@ def test_api_loads_existing_queries_from_dotenv(config, monkeypatch):
     with TestClient(create_app()) as client:
         response = client.get("/api/planning")
         assert response.status_code == 200
+        assert response.headers["Cache-Control"] == "no-store"
         data = response.json()
+        assert data["data_source"] == "SQL Anywhere"
         assert data["refresh_on_profile_change"] is True
-        assert client.get("/api/planning").status_code == 200
+        assert client.get("/api/planning").json()["loaded_at"] == data["loaded_at"]
         assert len(results) == 3
 
         updated = client.get("/api/planning?refresh=true")
         assert updated.status_code == 200
-        assert updated.json()["resources"]["A"][1]["items"][0]["end"] == "2027-02-17T14:00:00"
+        refreshed = updated.json()
+        assert refreshed["resources"]["A"][1]["items"][0]["end"] == "2027-02-17T14:00:00"
         assert client.get("/api/planning?refresh=true").status_code == 503
-        assert client.get("/api/planning").json()["resources"] == updated.json()["resources"]
+        cached = client.get("/api/planning").json()
+        assert cached["loaded_at"] == refreshed["loaded_at"]
+        assert cached["resources"] == refreshed["resources"]
 
     assert not results
     assert closed == ["cursor", "connection"] * 6
@@ -139,6 +144,7 @@ def test_excel_mode_does_not_connect_with_database_settings(config, monkeypatch)
     with TestClient(create_app()) as client:
         response = client.get("/api/planning")
         assert response.status_code == 200
+        assert response.json()["data_source"] == "Excel"
         assert response.json()["refresh_on_profile_change"] is False
         assert any("Plantafel2.xlsx fehlt" in message for message in response.json()["warnings"])
         assert client.get("/api/planning?refresh=true").status_code == 200

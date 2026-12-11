@@ -73,7 +73,10 @@ def test_planning_api(repository):
         assert "LEER" in {profile["id"] for profile in payload["profiles"]}
         assert not payload["resources"].get("LEER")
         assert payload["resources"]["A&B"][2]["items"][0]["end"] == "2027-01-01T02:00:00"
-        assert client.get("/").status_code == 200
+        page = client.get("/")
+        assert page.status_code == 200
+        assert page.headers["Cache-Control"] == "no-cache"
+        assert client.get("/app.js").headers["Cache-Control"] == "no-cache"
 
 
 def test_invalid_workbook_returns_service_error(repository):
