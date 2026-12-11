@@ -1,28 +1,64 @@
-import sqlanydb
 import os
-from contextlib import closing
+from contextlib import closing, nullcontext
+from pathlib import Path
+
+import sqlanydb
 from dotenv import load_dotenv
 
-load_dotenv()
+from .planning import build_snapshot, clean
 
-os.add_dll_directory(r"C:\Program Files\SQL Anywhere 17\Bin64")
-os.environ["SQLANY_API_DLL"] = r"C:\Program Files\SQL Anywhere 17\Bin64\dbcapi.dll"
 
-    
+VERBINDUNGSVARIABLEN = ("USER_NAME", "PASSWORD", "MACHINE", "DATABASE", "ADRESS")
+
+
+class Datenbankfehler(RuntimeError):
+    pass
+
+
+def _dll_verzeichnis():
+    if os.name != "nt":
+        return nullcontext()
+
+    pfad = os.getenv("SQLANY_API_DLL")
+    if pfad:
+        dll = Path(pfad).expanduser().resolve()
+        if not dll.is_file():
+            raise Datenbankfehler("SQLANY_API_DLL muss auf die installierte dbcapi.dll zeigen.")
+    else:
+        dll = Path(os.getenv("ProgramFiles", r"C:\Program Files")) / "SQL Anywhere 17" / "Bin64" / "dbcapi.dll"
+        if not dll.is_file():
+            return nullcontext()  # sqlanydb kann auch über SQLANY17 suchen.
+
+    os.environ["SQLANY_API_DLL"] = str(dll)
+    return os.add_dll_directory(str(dll.parent))
+
+
 def erstelle_verbindung(name=None, password=None, machine=None, database=None, adress=None):
-    return sqlanydb.connect(
-        uid=name or os.getenv("USER_NAME"),
-        pwd=password or os.getenv("PASSWORD"),
-        eng=machine or os.getenv("MACHINE"),
-        dbn=database or os.getenv("DATABASE"),
-        host=adress or os.getenv("ADRESS")
-    )
-    
+    load_dotenv(Path(".env"))
+    argumente = (name, password, machine, database, adress)
+    werte = [wert or os.getenv(variable) for wert, variable in zip(argumente, VERBINDUNGSVARIABLEN)]
+    fehlend = [variable for variable, wert in zip(VERBINDUNGSVARIABLEN, werte) if not wert]
+    if fehlend:
+        raise Datenbankfehler("Fehlende SQL-Anywhere-Einstellungen: " + ", ".join(fehlend))
 
-def fertigungsplanung_abfragen(name=None, password=None, machine=None, database=None, adress=None):
+    with _dll_verzeichnis():
+        return sqlanydb.connect(**dict(zip(("uid", "pwd", "eng", "dbn", "host"), werte)))
+
+
+def _ergebnis(cursor, als_dict):
+    if not als_dict:
+        return cursor.fetchall()
+    spalten = [feld[0].strip().lower() for feld in cursor.description]
+    return [
+        {name: clean(wert) for name, wert in zip(spalten, zeile, strict=True)}
+        for zeile in cursor.fetchall()
+    ]
+
+
+def fertigungsplanung_abfragen(name=None, password=None, machine=None, database=None, adress=None, *, als_dict=False):
     with closing(erstelle_verbindung(name, password, machine, database, adress)) as conn:
-            with closing(conn.cursor()) as cursor:
-                cursor.execute(
+        with closing(conn.cursor()) as cursor:
+            cursor.execute(
                     """
                     SELECT
                         "planitem"."nr",
@@ -241,17 +277,18 @@ def fertigungsplanung_abfragen(name=None, password=None, machine=None, database=
                     WHERE planitem.plan_art = 10
                     ORDER BY "planitem"."plan_start" ASC
                     """
-                )
+            )
+            return _ergebnis(cursor, als_dict)
 
-                return cursor.fetchall()
 
-def pmprofile_abfragen(name=None, password=None, machine=None, database=None, adress=None):
+def pmprofile_abfragen(name=None, password=None, machine=None, database=None, adress=None, *, als_dict=False):
     with closing(erstelle_verbindung(name, password, machine, database, adress)) as conn:
         with closing(conn.cursor()) as cursor:
             cursor.execute("Select id, bez FROM pm_profil ORDER BY bez")
-            return cursor.fetchall()
+            return _ergebnis(cursor, als_dict)
 
-def kostenstellen_abfragen(name=None, password=None, machine=None, database=None, adress=None):
+
+def kostenstellen_abfragen(name=None, password=None, machine=None, database=None, adress=None, *, als_dict=False):
     with closing(erstelle_verbindung(name, password, machine, database, adress)) as conn:
         with closing(conn.cursor()) as cursor:
             cursor.execute(
@@ -272,9 +309,19 @@ def kostenstellen_abfragen(name=None, password=None, machine=None, database=None
                 """
             )
 
-            return cursor.fetchall()
+            return _ergebnis(cursor, als_dict)
 
-datensatz = fertigungsplanung_abfragen()
 
-for daten in datensatz:
-    print(daten)
+class SqlAnywhereRepository:
+    def load(self):
+        try:
+            profile = pmprofile_abfragen(als_dict=True)
+            kostenstellen = kostenstellen_abfragen(als_dict=True)
+            planung = fertigungsplanung_abfragen(als_dict=True)
+            return build_snapshot(planung, profile, kostenstellen)
+        except (sqlanydb.InterfaceError, OSError) as exc:
+            raise Datenbankfehler("SQL-Anywhere-Client konnte nicht geladen werden. Client und DLL-Pfad prüfen.") from exc
+        except sqlanydb.Error as exc:
+            raise Datenbankfehler("SQL-Anywhere-Abfrage fehlgeschlagen. Verbindung und Leserechte prüfen.") from exc
+        except (TypeError, ValueError, KeyError) as exc:
+            raise Datenbankfehler("Die Abfrageergebnisse haben ein unerwartetes Format.") from exc

@@ -8,7 +8,7 @@ const node = (tag, className, value) => {
   return element;
 };
 const ui = Object.fromEntries(["profile", "search", "message", "timeline", "details",
-  "detail-title", "detail-count", "diagnostics", "zoom"].map(id => [id, el("#" + id)]));
+  "detail-title", "detail-count", "diagnostics", "zoom", "refresh"].map(id => [id, el("#" + id)]));
 const dateFormat = new Intl.DateTimeFormat("de-DE", {
   timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric",
   hour: "2-digit", minute: "2-digit",
@@ -28,6 +28,7 @@ let loadedAt;
 let start;
 let resourceId;
 let selectedItem;
+let pendingLoad;
 
 function resources() {
   return snapshot?.resources[ui.profile.value] ?? [];
@@ -219,16 +220,42 @@ function showToday() {
 
 function chooseProfile() {
   const list = resources();
-  if (!list.some(resource => resource.id === resourceId)) resourceId = list[0]?.id;
-  selectedItem = undefined;
+  const resource = list.find(entry => entry.id === resourceId) ?? list[0];
+  resourceId = resource?.id;
+  if (selectedItem && !resource?.items.some(item => itemId(item) === selectedItem)) selectedItem = undefined;
   render();
 }
 
-async function load() {
+function initialStart() {
+  const today = midnight(current);
+  let earliest = Infinity;
+  for (const list of Object.values(snapshot.resources)) {
+    for (const resource of list) {
+      for (const item of resource.items) {
+        if (item.issue) continue;
+        const from = wallTime(item.start);
+        if (from < today + days * day && wallTime(item.end) > today) return today;
+        earliest = Math.min(earliest, from);
+      }
+    }
+  }
+  return Number.isFinite(earliest) ? midnight(earliest) : today;
+}
+
+async function load(refresh = false) {
+  pendingLoad?.abort();
+  const request = new AbortController();
+  pendingLoad = request;
+  ui.refresh.disabled = true;
+  if (refresh) ui.message.textContent = "Planung wird aktualisiert …";
+
   try {
-    const response = await fetch("/api/planning", {cache: "no-store"});
+    const url = refresh ? "/api/planning?refresh=true" : "/api/planning";
+    const response = await fetch(url, {cache: "no-store", signal: request.signal});
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.detail || "Planung konnte nicht geladen werden.");
+    if (request.signal.aborted) return;
+    const profileId = ui.profile.value;
     snapshot = payload;
     current = wallTime(snapshot.now);
     loadedAt = Date.now();
@@ -238,24 +265,34 @@ async function load() {
       return option;
     });
     ui.profile.replaceChildren(...options);
+    if (snapshot.profiles.some(profile => profile.id === profileId)) ui.profile.value = profileId;
     ui.profile.disabled = options.length === 0;
-    ui.message.textContent = options.length ? "" : "Keine Profile verfügbar. Legen Sie die Excel-Exporte im Datenordner ab.";
+    ui.message.textContent = options.length ? "" : "Die Datenquelle hat keine Profile geliefert.";
     ui.diagnostics.hidden = !snapshot.warnings.length;
     ui.diagnostics.querySelector("summary").textContent = snapshot.warnings.length + " Importhinweise";
     ui.diagnostics.querySelector("ul").replaceChildren(...snapshot.warnings.map(value => node("li", "", value)));
-    const dates = Object.values(snapshot.resources).flatMap(list => list.flatMap(resource =>
-      resource.items.filter(item => !item.issue).map(item => wallTime(item.start))));
-    const hasCurrentPlan = Object.values(snapshot.resources).some(list => list.some(resource =>
-      resource.items.some(item => !item.issue && wallTime(item.end) > midnight(current) &&
-        wallTime(item.start) < midnight(current) + days * day)));
-    start = dates.length && !hasCurrentPlan ? midnight(Math.min(...dates)) : midnight(current);
+    start ??= initialStart();
     chooseProfile();
   } catch (error) {
-    ui.message.textContent = error.message || "Planung konnte nicht geladen werden.";
+    if (request.signal.aborted) return;
+    const message = error.message || "Planung konnte nicht geladen werden.";
+    ui.message.textContent = refresh && snapshot
+      ? "Die zuletzt geladenen Daten werden angezeigt. " + message
+      : message;
+  } finally {
+    if (pendingLoad === request) {
+      pendingLoad = undefined;
+      ui.refresh.disabled = false;
+    }
   }
 }
 
-ui.profile.onchange = chooseProfile;
+ui.profile.onchange = () => {
+  selectedItem = undefined;
+  chooseProfile();
+  if (snapshot?.refresh_on_profile_change) load(true);
+};
+ui.refresh.onclick = () => load(true);
 ui.search.oninput = () => snapshot && renderTimeline(ui.search.value.trim().toLocaleLowerCase("de"));
 ui.zoom.oninput = render;
 el("#today").onclick = () => snapshot && showToday();
