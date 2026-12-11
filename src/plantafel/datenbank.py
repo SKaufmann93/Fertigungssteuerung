@@ -274,7 +274,8 @@ def fertigungsplanung_abfragen(name=None, password=None, machine=None, database=
                         AND ("bab"."nr" = "bab_koppelprod"."bab_nr"))
                     LEFT OUTER JOIN "art"
                         ON ("bab_koppelprod"."artnr" = "art"."artnr")
-                    WHERE planitem.plan_art = 10
+                    WHERE planitem.plan_art in (10, 20)
+                        AND planitem.status = 20
                     ORDER BY "planitem"."plan_start" ASC
                     """
             )
