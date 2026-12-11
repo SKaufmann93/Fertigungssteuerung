@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11"
 
 [[package]]
@@ -182,6 +182,7 @@ source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
     { name = "openpyxl" },
+    { name = "sqlanydb" },
     { name = "tzdata" },
     { name = "uvicorn" },
 ]
@@ -196,6 +197,7 @@ dev = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
     { name = "openpyxl", specifier = ">=3.1" },
+    { name = "sqlanydb", specifier = ">=1.0.14" },
     { name = "tzdata", specifier = ">=2025.1" },
     { name = "uvicorn", specifier = ">=0.34" },
 ]
@@ -390,6 +392,12 @@ sdist = { url = "https://files.pythonhosted.org/packages/79/42/bb4641652e58dedea
 wheels = [
     { url = "https://files.pythonhosted.org/packages/51/39/1f5d8c8877a0fa327db959c19341d4be61660de1ab6b7391f9eb805bcd67/pytest-9.2.0-py3-none-any.whl", hash = "sha256:07acdcf88ec174f907dc01af70bf52d49b014bbab03faeeade31c96b18c2e588", size = 411776, upload-time = "2026-10-27T21:30:19.131Z" },
 ]
+
+[[package]]
+name = "sqlanydb"
+version = "1.0.14"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/94/17/23328823ebba935891957a2f40a36fd54bee570ff2c0da6df17a17041b0d/sqlanydb-1.0.14.tar.gz", hash = "sha256:febda78d52c6828d9641238bdd78361cb0e6b48040a15926b737429e31c32637", size = 21456, upload-time = "2024-03-11T20:55:22.619Z" }
 
 [[package]]
 name = "starlette"

@@ -2,7 +2,13 @@
 name = "plantafel"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["fastapi>=0.115", "openpyxl>=3.1", "uvicorn>=0.34", "tzdata>=2025.1"]
+dependencies = [
+    "fastapi>=0.115",
+    "openpyxl>=3.1",
+    "uvicorn>=0.34",
+    "tzdata>=2025.1",
+    "sqlanydb>=1.0.14",
+]
 
 [dependency-groups]
 dev = ["httpx>=0.28", "pytest>=8"]
